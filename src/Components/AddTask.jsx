@@ -1,131 +1,163 @@
-import React from 'react'
+import React, { useState, useEffect } from 'react';
 import Button from '@mui/material/Button';
-import SendIcon from '@mui/icons-material/Send';
-import { useState,useEffect } from "react";
-import { Task } from '@mui/icons-material';
-import '../Styles/AddTask.css'
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
+
+import '../Styles/AddTask.css';
 import DeletForm from './DeletForm';
 import EditForm from './EditForm';
 import FilterButtons from './FilterButtons';
 
 const AddTask = () => {
-    const [AddTask,setAddTask]=useState('');
-    const [Tasks,setTasks]=useState([]);
-    const [DeletMessage,SetDeletMessage]=useState(false)
-    const [taskIndexToDelete, setTaskIndexToDelete] = useState(null);
-    const [editValue,SeteditValue]=useState("");
-    const [OpenEditForm,SetOpenEditForm]=useState(false);
-    const [taskIndexToEdit, setTaskIndexToEdit] = useState(null);
-    const [filter,Setfilter]=useState("all");
+  // -------------------- States --------------------
+  const [addTask, setAddTask] = useState('');
+  const [tasks, setTasks] = useState([]);
 
+  // delete modal
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteIndex, setDeleteIndex] = useState(null);
 
-    const FilterToggle =Tasks.filter((task)=>{
-      if(filter=="completed") return task.completed;
-      if(filter=="uncompleted") return !task.completed;
-      return true;
-    })
-    function EditINput(){
-      const UpdateTaskVal=[...Tasks];
-      UpdateTaskVal[taskIndexToEdit].text=editValue;
-      setTasks(UpdateTaskVal);
-      SetOpenEditForm(false)
+  // edit modal
+  const [editOpen, setEditOpen] = useState(false);
+  const [editIndex, setEditIndex] = useState(null);
+  const [editValue, setEditValue] = useState('');
+
+  // filter
+  const [filter, setFilter] = useState("all");
+
+  // -------------------- Handlers --------------------
+
+  const handleAddTask = () => {
+    if (!addTask.trim()) return;
+
+    setTasks([...tasks, { text: addTask, completed: false }]);
+    setAddTask('');
+  };
+
+  const handleDeleteTask = () => {
+    setTasks(tasks.filter((_, i) => i !== deleteIndex));
+    setDeleteOpen(false);
+  };
+
+  const handleToggleComplete = (index) => {
+    const copy = [...tasks];
+    copy[index].completed = !copy[index].completed;
+    setTasks(copy);
+  };
+
+  const handleEditConfirm = () => {
+    const updated = [...tasks];
+    updated[editIndex].text = editValue;
+
+    setTasks(updated);
+    setEditOpen(false);
+  };
+
+  // -------------------- Filtered list --------------------
+
+  const filteredTasks = tasks.filter((task) => {
+    if (filter === "completed") return task.completed;
+    if (filter === "uncompleted") return !task.completed;
+    return true;
+  });
+
+  // -------------------- LocalStorage --------------------
+
+  useEffect(() => {
+    const saved = localStorage.getItem("tasks");
+    if (saved) {
+      try {
+        setTasks(JSON.parse(saved));
+      } catch {
+        setTasks([]);
+      }
     }
+  }, []);
 
-    function HandelInput(){
-        if(AddTask.trim()==="") return;
+  useEffect(() => {
+    localStorage.setItem("tasks", JSON.stringify(tasks));
+  }, [tasks]);
 
-        setTasks([...Tasks,{text:AddTask,completed:false}]);
-        setAddTask("")
-    }
-    function deletTask(){
-        const tasks = Tasks.filter((_,i)=> i!==taskIndexToDelete);
-        setTasks(tasks)
-         SetDeletMessage(false); 
-    }
-
-    function toggleCompelet(index){
-      const copy =[...Tasks];
-      copy[index].completed= !copy[index].completed;
-      setTasks(copy)
-    }
-
-   const li = FilterToggle.map((t, index) => {
-  return (
-    <li key={index} className="task-item">
-
-      {/* checkbox */}
-      <input type="checkbox" className="task-checkbox" checked={t.completed} onChange={()=>toggleCompelet(index)}/>
-
-      {/* النص */}
-      <span className={`task-text ${t.completed ? "done" : ""}`}> {t.text}</span>
-
-
-      {/* Edit */}
-      <button className="edit-btn" onClick={()=>{
-        setTaskIndexToEdit(index);
-        SeteditValue(t.text)
-        SetOpenEditForm(true);
-      }}>Edit</button>
-
-      {/* Delete Icon */}
-      <DeleteOutlinedIcon
-        className="delete-icon"
-        onClick={() => {
-          setTaskIndexToDelete(index);
-          SetDeletMessage(true);
-        }}
-      />
-    </li>
-  );
-});
-
-
-useEffect(() => {
-  const saved = localStorage.getItem("tasks");
-  if (saved) {
-    try {
-      setTasks(JSON.parse(saved));
-    } catch {
-      setTasks([]);
-    }
-  }
-}, []);
-
-useEffect(() => {
-  if (Tasks.length > 0) {
-    localStorage.setItem("tasks", JSON.stringify(Tasks));
-  }
-}, [Tasks]);
-
+  // -------------------- UI --------------------
 
   return (
     <>
-    <div className="inputs">
-    <input type="text" value={AddTask} onChange={(e)=>setAddTask(e.target.value)} placeholder='Add task'/>
-      <Button variant="contained" onClick={HandelInput}>
-        Send
-      </Button>
-    </div>
-    <FilterButtons Setfilter={Setfilter}/>
-     <ul id='taskList'>{li}</ul>
-     {/* mOdel Open */}
-     <DeletForm
-     open={DeletMessage}
-     onClose={()=>SetDeletMessage(false)}
-     onConfirm={deletTask}
-     title="Are you sure?"
-     message="Do you really want to delete this task?"
-     />
-     {<EditForm 
-     open={OpenEditForm}
-     onClose={()=>SetOpenEditForm(false)}
-     onConfirm={EditINput}
-     value={editValue}
-     onChange={(e)=>SeteditValue(e.target.value)}
-     />}
-    </>
-  )
-}
+      {/* Input */}
+      <div className="inputs">
+        <input
+          type="text"
+          value={addTask}
+          onChange={(e) => setAddTask(e.target.value)}
+          placeholder="Add task"
+        />
+        <Button variant="contained" onClick={handleAddTask}>
+          Send
+        </Button>
+      </div>
 
-export default AddTask
+      {/* Filter */}
+      <FilterButtons Setfilter={setFilter} />
+
+      {/* Task List */}
+      <ul id="taskList">
+        {filteredTasks.map((task, index) => (
+          <li key={index} className="task-item">
+
+            {/* Checkbox */}
+            <input
+              type="checkbox"
+              className="task-checkbox"
+              checked={task.completed}
+              onChange={() => handleToggleComplete(index)}
+            />
+
+            {/* Text */}
+            <span className={`task-text ${task.completed ? "done" : ""}`}>
+              {task.text}
+            </span>
+
+            {/* Edit */}
+            <button
+              className="edit-btn"
+              onClick={() => {
+                setEditIndex(index);
+                setEditValue(task.text);
+                setEditOpen(true);
+              }}
+            >
+              Edit
+            </button>
+
+            {/* Delete */}
+            <DeleteOutlinedIcon
+              className="delete-icon"
+              onClick={() => {
+                setDeleteIndex(index);
+                setDeleteOpen(true);
+              }}
+            />
+          </li>
+        ))}
+      </ul>
+
+      {/* Delete Modal */}
+      <DeletForm
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={handleDeleteTask}
+        title="Are you sure?"
+        message="Do you really want to delete this task?"
+      />
+
+      {/* Edit Modal */}
+      <EditForm
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        onConfirm={handleEditConfirm}
+        value={editValue}
+        onChange={(e) => setEditValue(e.target.value)}
+      />
+    </>
+  );
+};
+
+export default AddTask;
